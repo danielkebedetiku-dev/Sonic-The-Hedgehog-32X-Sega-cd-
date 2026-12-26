@@ -9128,7 +9128,7 @@ ArtPtr_32X:
 Art32X_Sonic:
 		;incbin "art32X\sonic.a32"
 		even
-		
+	include "..\..\cd\sega_cd_driver.s"
 		OBJEND
 EndOfRom: 
 		END
