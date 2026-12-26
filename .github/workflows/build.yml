@@ -20,6 +20,7 @@ jobs:
           @echo off
           powershell -NoProfile -Command "$b=[IO.File]::ReadAllBytes('%1'); $h=($b|ForEach-Object{'0x{0:X2}' -f $_}) -join ','; 'const unsigned char PWMDriver[] = {' + $h + '};' | Set-Content -Encoding ASCII '%2'"
           '@ | Set-Content -Encoding ASCII bin2h.bat
+          $env:PATH = "$PWD;$env:PATH"
           cmd /c build.bat
 
       - name: Ladda upp färdig .32x ROM
