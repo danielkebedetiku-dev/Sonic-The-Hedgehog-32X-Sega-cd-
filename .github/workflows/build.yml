@@ -13,17 +13,27 @@ jobs:
       - name: Hämta källkod
         uses: actions/checkout@v4
 
-      - name: Kör build.bat
-        run: cmd /c build.bat
+      - name: Skapa bin2h-ersättare och kör build.bat
+        shell: pwsh
+        run: |
+          @'
+          @echo off
+          powershell -NoProfile -Command "$b=[IO.File]::ReadAllBytes('%1'); $h=($b|ForEach-Object{'0x{0:X2}' -f $_}) -join ','; 'const unsigned char PWMDriver[] = {' + $h + '};' | Set-Content -Encoding ASCII '%2'"
+          '@ | Set-Content -Encoding ASCII bin2h.bat
+          cmd /c build.bat
 
-      - name: Ladda upp färdig ROM
+      - name: Ladda upp färdig .32x ROM
         uses: actions/upload-artifact@v4
         with:
           name: Sonic-32X-SegaCD-ROM
           path: |
             **/*.32x
             **/*.bin
-            **/*.md
             !**/z80.bin
             !**/cd.bin
-          if-no-files-found: warn
+            !**/sh2.bin
+            !**/SMPS.bin
+            !**/*_cache.bin
+            !**/Level Order.bin
+            !src/**
+          if-no-files-found: error
