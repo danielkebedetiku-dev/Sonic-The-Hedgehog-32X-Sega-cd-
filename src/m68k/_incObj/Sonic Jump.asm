@@ -2,8 +2,7 @@
 ; Subroutine allowing Sonic to jump
 ; ---------------------------------------------------------------------------
 
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
+; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
 Sonic_Jump:				; XREF: Obj01_MdNormal; Obj01_MdRoll
 		move.b	(v_jpadpress2).w,d0
@@ -55,3 +54,34 @@ loc_13490:
 		bset	#4,obStatus(a0)
 		rts	
 ; End of function Sonic_Jump
+
+; ===========================================================================
+; Subroutine allowing Sonic to Double Jump in mid-air
+; ===========================================================================
+
+Sonic_DoubleJump:
+		cmpi.b	#1,$3C(a0)		; Har Sonic bara hoppat 1 gång?
+		bne.s	@NoDoubleJump		; Om 0 eller redan 2, avbryt
+		move.b	(v_jpadpress2).w,d0
+		andi.b	#btnABC,d0		; Trycks A, B eller C ner igen?
+		beq.s	@NoDoubleJump
+
+		move.b	#2,$3C(a0)		; Markera att Double Jump är förbrukad
+		move.w	#-$580,d2		; Hoppkraft för dubbelhopp
+		btst	#6,obStatus(a0)		; Är Sonic under vatten?
+		beq.s	@NotUnderwater
+		move.w	#-$300,d2		; Svagare dubbelhopp under vatten
+@NotUnderwater:
+		move.w	d2,obVelY(a0)		; Ge ny fart uppåt
+		bclr	#4,obStatus(a0)		; Tillåt hopphöjdskontroll igen
+		sfx	sfx_Jump		; Spela hoppljudet
+
+		btst	#2,obStatus(a0)		; Rullar Sonic redan?
+		bne.s	@NoDoubleJump
+		move.b	#$E,obHeight(a0)
+		move.b	#7,obWidth(a0)
+		move.b	#id_Roll,obAnim(a0)
+		bset	#2,obStatus(a0)
+		addq.w	#5,obY(a0)
+@NoDoubleJump:
+		rts
