@@ -170,8 +170,19 @@ Got_Display2:				; XREF: Got_NextLevel, Got_ChkSS
 ; ---------------------------------------------------------------------------
 ; Level	order array
 ; ---------------------------------------------------------------------------
-LevelOrder:	incbin	"misc\Level Order.bin"
-		even
+LevelOrder:
+		; 0: Green Hill Zone -> Scrap Brain Zone
+		dc.b id_GHZ, 1,  id_GHZ, 2,  id_SBZ, 0,  0, 0
+		; 1: Labyrinth Zone -> Final Zone (Act 4 = SBZ3 -> Marble Zone)
+		dc.b id_LZ, 1,   id_LZ, 2,   id_SBZ, 2,  id_MZ, 0
+		; 2: Marble Zone -> Spring Yard Zone
+		dc.b id_MZ, 1,   id_MZ, 2,   id_SYZ, 0,  0, 0
+		; 3: Star Light Zone -> Green Hill Zone
+		dc.b id_SLZ, 1,  id_SLZ, 2,  id_GHZ, 0,  0, 0
+		; 4: Spring Yard Zone -> Labyrinth Zone
+		dc.b id_SYZ, 1,  id_SYZ, 2,  id_LZ, 0,   0, 0
+		; 5: Scrap Brain Zone -> SBZ3 (LZ Act 4) & Final Zone -> Ending
+		dc.b id_SBZ, 1,  id_LZ, 3,   id_EndZ, 0, 0, 0		even
 		zonewarning LevelOrder,8
 ; ===========================================================================
 
