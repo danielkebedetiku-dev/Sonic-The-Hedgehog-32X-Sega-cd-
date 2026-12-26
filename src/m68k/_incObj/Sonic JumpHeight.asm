@@ -1,11 +1,11 @@
 ; ---------------------------------------------------------------------------
-; Subroutine controlling Sonic's jump height/duration
+; Subroutine controlling Sonic's jump height
 ; ---------------------------------------------------------------------------
 
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
+; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
 Sonic_JumpHeight:			; XREF: Obj01_MdJump; Obj01_MdJump2
+		bsr.w	Sonic_DoubleJump	; Kontrollera dubbelhopp i luften
 		tst.b	$3C(a0)
 		beq.s	loc_134C4
 		move.w	#-$400,d1
