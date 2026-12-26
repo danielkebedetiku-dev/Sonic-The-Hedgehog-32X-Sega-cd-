@@ -1,0 +1,24 @@
+name: Build Sonic 32X + Sega CD ROM
+
+on:
+  push:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Hämta källkod
+        uses: actions/checkout@v4
+
+      - name: Kör build.bat
+        run: cmd /c build.bat
+
+      - name: Ladda upp färdig .32x ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sonic-32X-SegaCD-ROM
+          path: "**/*.32x"
+          if-no-files-found: warn
