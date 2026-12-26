@@ -192,37 +192,35 @@ ErrorTrap:
 ; ===========================================================================
 
 Init32X:
-		lea     MARS_BASE,a0
-		
+		lea	MARS_BASE,a0
+
 @waitformaster
-		move.l  0x0120(a0), d0
-		cmpi.l  #"M_OK", d0 
-		bne.b   @waitformaster
+		move.l	0x0120(a0), d0
+		cmpi.l	#"M_OK", d0
+		bne.b	@waitformaster
 @waitforslave
-		move.l  0x0124(a0), d0
-		cmpi.l  #"S_OK", d0  
-		bne.b   @waitforslave
+		move.l	0x0124(a0), d0
+		cmpi.l	#"S_OK", d0
+		bne.b	@waitforslave
 
-		lea     MARS_BASE,a0
-										
-		moveq   #0,d0
-		move.l  d0,0x0120(a0)           ; Tell Master SH2 we can continue
-		move.l  d0,0x0124(a0)           ; Same for Slaves
+		lea	MARS_BASE,a0
 
-		move.w 	#1, MARS_ROM_BANK		
+		moveq	#0,d0
+		move.l	d0,0x0120(a0)		; Tell Master to go
+		move.l	d0,0x0124(a0)		; Same for slave
+
+		move.w	#1, MARS_ROM_BANK
 
 InitMD:
 		lea	($FFFE00).l,a7		; Set the stack pointer
 
 		move.b	(z80_version).l,d0
 		andi.b	#$C0,d0
-		move.b	d0,(v_megadrive).w 	; get region setting
+		move.b	d0,(v_megadrive).w	; get region setting
+		bsr.w	SCD_Init		; Starta Sega CD i Mode 1
 
 GameInit:
 		bsr.w	VDPSetupGame
-		bsr.w	SoundDriverLoad
-		bsr.w	JoypadInit
-		move.b	#id_Sega,(v_gamemode).w ; set Game Mode to Sega Screen
 
 MainGameLoop:
 		move.b	(v_gamemode).w,d0 	; load Game Mode
@@ -302,7 +300,8 @@ VBlank_32X:
 @VBlank_Continue:
 		move.w	d0, MARS_SYS_COMM2			; Tell 32X background colour	
 
-VBlank_MD:
+VBlank_MD:		
+   bset  #0,$A12000
 		tst.b	(v_vbla_routine).w
 		beq.s	VBla_00
 		move.w	(vdp_control_port).l,d0
