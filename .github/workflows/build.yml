@@ -16,9 +16,14 @@ jobs:
       - name: Kör build.bat
         run: cmd /c build.bat
 
-      - name: Ladda upp färdig .32x ROM
+      - name: Ladda upp färdig ROM
         uses: actions/upload-artifact@v4
         with:
           name: Sonic-32X-SegaCD-ROM
-          path: "**/*.32x"
+          path: |
+            **/*.32x
+            **/*.bin
+            **/*.md
+            !**/z80.bin
+            !**/cd.bin
           if-no-files-found: warn
