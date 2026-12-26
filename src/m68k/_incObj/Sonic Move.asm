@@ -1,15 +1,16 @@
 ; ---------------------------------------------------------------------------
-; Subroutine to	make Sonic walk/run
+; Subroutine to make Sonic walk/run
 ; ---------------------------------------------------------------------------
 
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
-
+; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
 Sonic_Move:				; XREF: Obj01_MdNormal
+		bsr.w	Sonic_CheckBoost	; Kontrollera Boost (B-knapp i fart)
+		bsr.w	Sonic_UpdateDash	; Hantera pågående Spindash / Peel-out
 		move.w	(v_sonspeedmax).w,d6
 		move.w	(v_sonspeedacc).w,d5
 		move.w	(v_sonspeeddec).w,d4
-		tst.b	(f_jumponly).w
+		tst.b	(f_slidemode).w
 		bne.w	loc_12FEE
 		tst.w	$3E(a0)
 		bne.w	Sonic_ResetScr
@@ -17,15 +18,15 @@ Sonic_Move:				; XREF: Obj01_MdNormal
 		beq.s	@notleft	; if not, branch
 		bsr.w	Sonic_MoveLeft
 
-	@notleft:
+@notleft:
 		btst	#bitR,(v_jpadhold2).w ; is right being pressed?
 		beq.s	@notright	; if not, branch
 		bsr.w	Sonic_MoveRight
 
-	@notright:
+@notright:
 		move.b	obAngle(a0),d0
 		addi.b	#$20,d0
-		andi.b	#$C0,d0		; is Sonic on a	slope?
+		andi.b	#$C0,d0		; is Sonic on a slope?
 		bne.w	Sonic_ResetScr	; if yes, branch
 		tst.w	obInertia(a0)	; is Sonic moving?
 		bne.w	Sonic_ResetScr	; if yes, branch
@@ -55,7 +56,7 @@ Sonic_Move:				; XREF: Obj01_MdNormal
 ; ===========================================================================
 
 Sonic_Balance:
-		jsr	ObjFloorDist
+		jsr	(ObjFloorDist).l
 		cmpi.w	#$C,d1
 		blt.s	Sonic_LookUp
 		cmpi.b	#3,$36(a0)
@@ -74,14 +75,17 @@ loc_12F6A:
 		bset	#0,obStatus(a0)
 
 loc_12F70:
-		move.b	#id_Balance,obAnim(a0) ; use "balancing" animation
+		move.b	#id_Balance,obAnim(a0)
 		bra.s	Sonic_ResetScr
 ; ===========================================================================
 
 Sonic_LookUp:
-		btst	#bitUp,(v_jpadhold2).w ; is up being pressed?
+		btst	#bitUp,(v_jpadhold2).w
 		beq.s	Sonic_Duck	; if not, branch
-		move.b	#id_LookUp,obAnim(a0) ; use "looking up" animation
+		move.b	(v_jpadpress2).w,d0
+		andi.b	#btnABC,d0	; Trycks A, B eller C ner medan man tittar upp?
+		bne.w	Sonic_StartPeelOut ; Starta Peel-out!
+		move.b	#id_LookUp,obAnim(a0)
 		cmpi.w	#$C8,(v_lookshift).w
 		beq.s	loc_12FC2
 		addq.w	#2,(v_lookshift).w
@@ -89,8 +93,11 @@ Sonic_LookUp:
 ; ===========================================================================
 
 Sonic_Duck:
-		btst	#bitDn,(v_jpadhold2).w ; is down being pressed?
+		btst	#bitDn,(v_jpadhold2).w
 		beq.s	Sonic_ResetScr	; if not, branch
+		move.b	(v_jpadpress2).w,d0
+		andi.b	#btnABC,d0	; Trycks A, B eller C ner medan man duckar?
+		bne.w	Sonic_StartSpindash ; Starta Spindash!
 		move.b	#id_Duck,obAnim(a0) ; use "ducking" animation
 		cmpi.w	#8,(v_lookshift).w
 		beq.s	loc_12FC2
@@ -109,7 +116,7 @@ loc_12FBE:
 
 loc_12FC2:
 		move.b	(v_jpadhold2).w,d0
-		andi.b	#btnL+btnR,d0	; is left/right	pressed?
+		andi.b	#btnL+btnR,d0	; is left/right pressed?
 		bne.s	loc_12FEE	; if yes, branch
 		move.w	obInertia(a0),d0
 		beq.s	loc_12FEE
@@ -193,7 +200,7 @@ locret_1307C:
 ; End of function Sonic_Move
 
 
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
 
 Sonic_MoveLeft:				; XREF: Sonic_Move
@@ -221,7 +228,7 @@ loc_130A6:
 		rts	
 ; ===========================================================================
 
-loc_130B2:				; XREF: Sonic_MoveLeft
+loc_130B2:
 		sub.w	d4,d0
 		bcc.s	loc_130BA
 		move.w	#-$80,d0
@@ -243,7 +250,7 @@ locret_130E8:
 ; End of function Sonic_MoveLeft
 
 
-; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
 
 Sonic_MoveRight:			; XREF: Sonic_Move
@@ -266,7 +273,7 @@ loc_1310C:
 		rts	
 ; ===========================================================================
 
-loc_13118:				; XREF: Sonic_MoveRight
+loc_13118:
 		add.w	d4,d0
 		bcc.s	loc_13120
 		move.w	#$80,d0
@@ -286,3 +293,115 @@ loc_13120:
 locret_1314E:
 		rts	
 ; End of function Sonic_MoveRight
+
+; ===========================================================================
+; Subroutines for Spindash, Super Peel-out & Boost
+; ===========================================================================
+
+Sonic_StartSpindash:
+		move.b	#1,$3A(a0)		; Läge 1 = Spindash
+		clr.b	$3B(a0)			; Nollställ laddning
+		move.b	#id_Roll,obAnim(a0)
+		sfx	sfx_Roll
+		addq.l	#4,sp			; Hoppa över vanlig markrörelse
+		rts
+
+Sonic_StartPeelOut:
+		move.b	#2,$3A(a0)		; Läge 2 = Peel-out
+		clr.b	$3B(a0)
+		move.b	#id_Run,obAnim(a0)
+		sfx	sfx_Roll
+		addq.l	#4,sp
+		rts
+
+Sonic_UpdateDash:
+		move.b	$3A(a0),d0
+		beq.s	@NotDashing		; Inte i Spindash eller Peel-out
+		cmpi.b	#1,d0
+		beq.s	@DoSpindash
+
+; --- PEEL-OUT LADDNING & SLÄPP ---
+@DoPeelOut:
+		btst	#bitUp,(v_jpadhold2).w	; Hålls Upp fortfarande inne?
+		beq.s	@ReleasePeelOut		; Om släppt -> skjut iväg!
+		move.b	#id_Run,obAnim(a0)
+		move.b	(v_jpadpress2).w,d0
+		andi.b	#btnABC,d0
+		beq.s	@HoldDash
+		cmpi.b	#8,$3B(a0)
+		bcc.s	@HoldDash
+		addq.b	#2,$3B(a0)
+		sfx	sfx_Roll
+		bra.s	@HoldDash
+
+@ReleasePeelOut:
+		clr.b	$3A(a0)
+		move.w	#$C00,d0		; Toppfart för Peel-out
+		btst	#0,obStatus(a0)		; Kolla riktning (vänster/höger)
+		beq.s	@PeelRight
+		neg.w	d0
+@PeelRight:
+		move.w	d0,obInertia(a0)
+		move.b	#id_Run,obAnim(a0)
+		sfx	sfx_Teleport		; Ljud vid utskjutning
+		rts
+
+; --- SPINDASH LADDNING & SLÄPP ---
+@DoSpindash:
+		btst	#bitDn,(v_jpadhold2).w	; Hålls Ner fortfarande inne?
+		beq.s	@ReleaseSpindash	; Om släppt -> rulla iväg!
+		move.b	#id_Roll,obAnim(a0)
+		move.b	(v_jpadpress2).w,d0
+		andi.b	#btnABC,d0
+		beq.s	@HoldDash
+		cmpi.b	#8,$3B(a0)
+		bcc.s	@HoldDash
+		addq.b	#2,$3B(a0)
+		sfx	sfx_Roll
+		bra.s	@HoldDash
+
+@ReleaseSpindash:
+		clr.b	$3A(a0)
+		moveq	#0,d0
+		move.b	$3B(a0),d0
+		lsl.w	#7,d0			; Multiplicera laddning med $80
+		addi.w	#$800,d0		; Basfart $800 upp till $C00
+		btst	#0,obStatus(a0)
+		beq.s	@SpinRight
+		neg.w	d0
+@SpinRight:
+		move.w	d0,obInertia(a0)
+		move.b	#$E,obHeight(a0)
+		move.b	#7,obWidth(a0)
+		move.b	#id_Roll,obAnim(a0)
+		bset	#2,obStatus(a0)		; Sätt rull-flagga
+		addq.w	#5,obY(a0)
+		sfx	sfx_Teleport
+		rts
+
+@HoldDash:
+		clr.w	obInertia(a0)
+		clr.w	obVelX(a0)
+		addq.l	#4,sp			; Lås Sonic på plats medan han laddar
+@NotDashing:
+		rts
+
+; --- BOOST (Tryck B medan du redan rör dig på marken) ---
+Sonic_CheckBoost:
+		tst.b	$3A(a0)			; Boosta inte om vi laddar dash
+		bne.s	@NoBoost
+		tst.w	obInertia(a0)		; Står Sonic helt stilla? (Då ska B hoppa)
+		beq.s	@NoBoost
+		move.b	(v_jpadpress2).w,d0
+		andi.b	#btnB,d0		; Trycks B-knappen ner i fart?
+		beq.s	@NoBoost
+
+		move.w	#$B00,d0		; Boost-hastighet
+		btst	#0,obStatus(a0)
+		beq.s	@BoostRight
+		neg.w	d0
+@BoostRight:
+		move.w	d0,obInertia(a0)
+		sfx	sfx_Teleport
+@NoBoost:
+		rts
